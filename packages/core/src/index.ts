@@ -18,6 +18,10 @@ export { PayrollService } from "./payroll";
 export { PayrollContract } from "./contract";
 export { ZKProofGenerator } from "./crypto/proofs";
 export { SnarkjsProofGenerator } from "./crypto/SnarkjsProofGenerator";
+export { CircuitArtifactDownloader } from "./crypto/CircuitArtifactDownloader";
+export { ArtifactChecksumError } from "./crypto/ArtifactChecksumError";
+export type { DownloadOptions } from "./crypto/CircuitArtifactDownloader";
+export type { ArtifactChecksums } from "./crypto/IProofGenerator";
 export {
   ZkPayrollError,
   NetworkError,

@@ -1,8 +1,9 @@
 import { groth16 } from "snarkjs";
-import axios from "axios";
 import { CacheProvider } from "../cache/CacheProvider";
 import { PayrollError } from "../errors";
 import { IProofGenerator, ProofPayload, ProofGeneratorConfig } from "./IProofGenerator";
+import { CircuitArtifactDownloader } from "./CircuitArtifactDownloader";
+import { ArtifactChecksumError } from "./ArtifactChecksumError";
 
 /**
  * Snarkjs-based implementation of IProofGenerator.
@@ -52,6 +53,9 @@ export class SnarkjsProofGenerator implements IProofGenerator {
 
       return payload;
     } catch (error) {
+      // Integrity failures must surface as-is so callers can distinguish them
+      // from generic proof-generation failures.
+      if (error instanceof ArtifactChecksumError) throw error;
       throw new PayrollError(
         `Proof generation failed: ${error instanceof Error ? error.message : String(error)}`,
         500
@@ -60,7 +64,7 @@ export class SnarkjsProofGenerator implements IProofGenerator {
   }
 
   /**
-   * Fetches the circuit .wasm file with caching.
+   * Fetches the circuit .wasm file with caching and optional checksum verification.
    */
   private async fetchWasm(): Promise<ArrayBuffer> {
     if (this.wasmCache) {
@@ -68,14 +72,15 @@ export class SnarkjsProofGenerator implements IProofGenerator {
     }
 
     try {
-      const response = await axios.get<ArrayBuffer>(this.config.wasmUrl, {
-        responseType: "arraybuffer",
-        timeout: 30000,
+      const data = await CircuitArtifactDownloader.download(this.config.wasmUrl, {
+        expectedChecksum: this.config.checksums?.wasm,
+        timeoutMs: 30000,
       });
 
-      this.wasmCache = response.data;
-      return this.wasmCache;
+      this.wasmCache = data;
+      return data;
     } catch (error) {
+      if (error instanceof ArtifactChecksumError) throw error;
       throw new PayrollError(
         `Failed to fetch .wasm file from ${this.config.wasmUrl}: ${error instanceof Error ? error.message : String(error)}`,
         500
@@ -84,7 +89,7 @@ export class SnarkjsProofGenerator implements IProofGenerator {
   }
 
   /**
-   * Fetches the proving key .zkey file with caching.
+   * Fetches the proving key .zkey file with caching and optional checksum verification.
    */
   private async fetchZkey(): Promise<Uint8Array> {
     if (this.zkeyCache) {
@@ -92,14 +97,15 @@ export class SnarkjsProofGenerator implements IProofGenerator {
     }
 
     try {
-      const response = await axios.get<ArrayBuffer>(this.config.zkeyUrl, {
-        responseType: "arraybuffer",
-        timeout: 60000, // .zkey files can be large
+      const data = await CircuitArtifactDownloader.download(this.config.zkeyUrl, {
+        expectedChecksum: this.config.checksums?.zkey,
+        timeoutMs: 60000,
       });
 
-      this.zkeyCache = new Uint8Array(response.data);
+      this.zkeyCache = new Uint8Array(data);
       return this.zkeyCache;
     } catch (error) {
+      if (error instanceof ArtifactChecksumError) throw error;
       throw new PayrollError(
         `Failed to fetch .zkey file from ${this.config.zkeyUrl}: ${error instanceof Error ? error.message : String(error)}`,
         500

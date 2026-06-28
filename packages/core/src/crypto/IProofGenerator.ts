@@ -30,6 +30,19 @@ export interface ProofPayload {
 }
 
 /**
+ * Expected SHA-256 checksums for circuit artifacts.
+ * When provided, each downloaded artifact is hashed and compared before use.
+ * A mismatch throws ArtifactChecksumError so corrupted or tampered files are
+ * never loaded into the proving pipeline.
+ */
+export interface ArtifactChecksums {
+  /** Hex-encoded SHA-256 digest of the .wasm file */
+  wasm?: string;
+  /** Hex-encoded SHA-256 digest of the .zkey file */
+  zkey?: string;
+}
+
+/**
  * Configuration for proof generation artifacts.
  */
 export interface ProofGeneratorConfig {
@@ -39,4 +52,6 @@ export interface ProofGeneratorConfig {
   zkeyUrl: string;
   /** Optional cache TTL in seconds for downloaded artifacts */
   artifactCacheTTL?: number;
+  /** Optional expected SHA-256 checksums; when set, downloads are verified before use */
+  checksums?: ArtifactChecksums;
 }
